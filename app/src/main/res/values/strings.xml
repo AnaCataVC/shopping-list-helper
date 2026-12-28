@@ -72,4 +72,12 @@
     <string name="delete_bought_confirm">Bought one-off items will be deleted permanently.</string>
     <string name="add_item_needs_category">Create a category first</string>
     <string name="save_failed">Could not save the change</string>
+    <string name="update_check_button">Check for updates</string>
+    <string name="update_up_to_date">You are up to date.</string>
+    <string name="update_check_failed">Could not check for updates right now.</string>
+    <string name="update_dialog_title">Update available (v%1$s)</string>
+    <string name="update_dialog_versions">Installed: v%1$s → New: v%2$s</string>
+    <string name="update_action_download">Download</string>
+    <string name="update_action_later">Later</string>
+    <string name="update_privacy_note">Checks only public releases on api.github.com. No personal or usage data is sent.</string>
 </resources>

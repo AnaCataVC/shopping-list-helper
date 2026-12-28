@@ -38,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,10 @@ import androidx.compose.ui.unit.dp
 import com.anacatavc.shoppinglist.R
 import com.anacatavc.shoppinglist.data.AppDatabase
 import com.anacatavc.shoppinglist.data.backupJson
+import com.anacatavc.shoppinglist.data.update.GitHubUpdateChecker
+import com.anacatavc.shoppinglist.data.update.UpdateCheckResult
+import com.anacatavc.shoppinglist.data.update.UpdateInfo
+import com.anacatavc.shoppinglist.ui.components.UpdateAvailableDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -99,6 +104,21 @@ private fun App(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
     var themeDialogOpen by rememberSaveable { mutableStateOf(false) }
     var confirmDeleteBought by rememberSaveable { mutableStateOf(false) }
+    var availableUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
+
+    LaunchedEffect(Unit) {
+        val result = GitHubUpdateChecker.checkForUpdate(
+            context = context,
+            owner = "AnaCataVC",
+            repo = "shopping-list-helper",
+            force = false,
+        )
+        if (result is UpdateCheckResult.Available &&
+            !GitHubUpdateChecker.isVersionDismissed(context, result.info.latestVersion)
+        ) {
+            availableUpdate = result.info
+        }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
@@ -148,6 +168,31 @@ private fun App(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
                                 confirmDeleteBought = true
                             },
                         )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.update_check_button)) },
+                            onClick = {
+                                menuOpen = false
+                                scope.launch {
+                                    when (
+                                        val result = GitHubUpdateChecker.checkForUpdate(
+                                            context = context,
+                                            owner = "AnaCataVC",
+                                            repo = "shopping-list-helper",
+                                            force = true,
+                                        )
+                                    ) {
+                                        is UpdateCheckResult.Available -> availableUpdate = result.info
+                                        is UpdateCheckResult.UpToDate -> {
+                                            Toast.makeText(context, R.string.update_up_to_date, Toast.LENGTH_SHORT).show()
+                                        }
+                                        is UpdateCheckResult.Error -> {
+                                            Toast.makeText(context, R.string.update_check_failed, Toast.LENGTH_SHORT).show()
+                                        }
+                                        is UpdateCheckResult.SkippedCooldown -> Unit
+                                    }
+                                }
+                            },
+                        )
                     }
                 },
             )
@@ -195,6 +240,17 @@ private fun App(themeMode: ThemeMode, onThemeChange: (ThemeMode) -> Unit) {
             current = themeMode,
             onSelect = { onThemeChange(it); themeDialogOpen = false },
             onDismiss = { themeDialogOpen = false },
+        )
+    }
+
+    availableUpdate?.let { info ->
+        UpdateAvailableDialog(
+            info = info,
+            onDismissLater = {
+                GitHubUpdateChecker.dismissVersion(context, info.latestVersion)
+                availableUpdate = null
+            },
+            onDownloaded = { availableUpdate = null },
         )
     }
 }
